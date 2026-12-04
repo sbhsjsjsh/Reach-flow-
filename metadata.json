@@ -1,0 +1,6 @@
+{
+  "name": "ReachFlow CRM",
+  "description": "Mobile-friendly CRM to manage leads, track follow-ups, and launch calls or WhatsApp messages in one click.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "A sales lead managed in ReachFlow CRM with contact numbers for one-click calls and WhatsApp outreach.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the CRM owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Full name of the lead."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[0-9+()\\-\\s]{3,32}$",
+          "description": "Primary phone number used for one-click calling."
+        },
+        "whatsappPhone": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^([0-9+()\\-\\s]{3,32})?$",
+          "description": "Optional separate WhatsApp number; defaults to phone when empty."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional email address of the lead."
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional company or organization name."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["Website", "WhatsApp", "Referral", "Cold Call", "Social Media", "Walk-In", "Other"],
+          "description": "Lead acquisition channel."
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Qualified", "Proposal", "Won", "Lost"],
+          "description": "Current pipeline stage."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High"],
+          "description": "Lead follow-up priority."
+        },
+        "dealValue": {
+          "type": "number",
+          "description": "Estimated deal value in USD."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Free-form notes about the lead."
+        },
+        "nextFollowUpAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp of next scheduled follow-up or empty string."
+        },
+        "lastContactedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp of last call or WhatsApp outreach or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the lead was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the lead was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "phone",
+        "whatsappPhone",
+        "email",
+        "company",
+        "source",
+        "stage",
+        "priority",
+        "dealValue",
+        "notes",
+        "nextFollowUpAt",
+        "lastContactedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeadActivity": {
+      "title": "LeadActivity",
+      "description": "Immutable timeline event logged when calling, messaging on WhatsApp, changing stage, or adding a note.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "leadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent lead document ID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["call", "whatsapp", "note", "stage_change", "followup_done"],
+          "description": "Type of outreach or CRM event."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Concise summary of the interaction."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the activity was logged."
+        }
+      },
+      "required": ["ownerId", "leadId", "type", "summary", "createdAt"]
+    },
+    "FollowUp": {
+      "title": "FollowUp",
+      "description": "Scheduled follow-up reminder tied to a specific lead.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "leadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced lead document ID."
+        },
+        "leadName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Denormalized lead display name."
+        },
+        "leadPhone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[0-9+()\\-\\s]{3,32}$",
+          "description": "Denormalized phone number for one-click Call and WhatsApp."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Short task title for the follow-up."
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["Call", "WhatsApp", "Email", "Meeting"],
+          "description": "Preferred communication channel for the follow-up."
+        },
+        "dueAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "ISO date-time string when the follow-up is due."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed"],
+          "description": "Completion state; completed is a terminal state."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Additional context for the follow-up."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "leadId",
+        "leadName",
+        "leadPhone",
+        "title",
+        "channel",
+        "dueAt",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MessageTemplate": {
+      "title": "MessageTemplate",
+      "description": "Reusable one-click WhatsApp outreach message template with dynamic placeholders.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Template name."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["First Touch", "Follow-Up", "Proposal", "Check-In", "Closing"],
+          "description": "Template category."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Message body supporting {{name}}, {{company}}, and {{dealValue}}."
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Whether this template is used by default for one-click WhatsApp."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": ["ownerId", "title", "category", "body", "isDefault", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Owner-isolated CRM leads containing contact details and pipeline state."
+    },
+    "/leads/{leadId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/LeadActivity" },
+      "description": "Immutable chronological outreach and stage log scoped to a parent lead."
+    },
+    "/followups/{followupId}": {
+      "schema": { "$ref": "#/entities/FollowUp" },
+      "description": "Scheduled follow-up reminders linked to existing leads owned by the user."
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/MessageTemplate" },
+      "description": "Reusable one-click WhatsApp outreach message templates."
+    }
+  }
+}

@@ -1,0 +1,246 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthenticatedWriter() {
+      return isSignedIn() && isValidId(request.auth.uid);
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerData(data) {
+      return isSignedIn() && data.ownerId == request.auth.uid;
+    }
+
+    function isValidPhone(val) {
+      return val is string && val.size() >= 3 && val.size() <= 32 && val.matches('^[0-9+()\\-\\s]{3,32}$');
+    }
+
+    function isValidOptionalPhone(val) {
+      return val is string && val.size() <= 32 && (val == '' || val.matches('^[0-9+()\\-\\s]{3,32}$'));
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidLead(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'phone', 'whatsappPhone', 'email', 'company',
+        'source', 'stage', 'priority', 'dealValue', 'notes',
+        'nextFollowUpAt', 'lastContactedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'name', 'phone', 'whatsappPhone', 'email', 'company',
+        'source', 'stage', 'priority', 'dealValue', 'notes',
+        'nextFollowUpAt', 'lastContactedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      isValidPhone(data.phone) &&
+      isValidOptionalPhone(data.whatsappPhone) &&
+      data.email is string && data.email.size() <= 160 &&
+      data.company is string && data.company.size() <= 120 &&
+      data.source in ['Website', 'WhatsApp', 'Referral', 'Cold Call', 'Social Media', 'Walk-In', 'Other'] &&
+      data.stage in ['New', 'Contacted', 'Qualified', 'Proposal', 'Won', 'Lost'] &&
+      data.priority in ['Low', 'Medium', 'High'] &&
+      (data.dealValue is int || data.dealValue is float) && data.dealValue >= 0 && data.dealValue <= 1000000000 &&
+      data.notes is string && data.notes.size() <= 2000 &&
+      data.nextFollowUpAt is string && data.nextFollowUpAt.size() <= 40 &&
+      data.lastContactedAt is string && data.lastContactedAt.size() <= 40 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidActivity(data, leadId) {
+      return data.keys().hasAll(['ownerId', 'leadId', 'type', 'summary', 'createdAt']) &&
+      data.keys().hasOnly(['ownerId', 'leadId', 'type', 'summary', 'createdAt']) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.leadId) &&
+      data.leadId == leadId &&
+      data.type in ['call', 'whatsapp', 'note', 'stage_change', 'followup_done'] &&
+      data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidFollowUp(data) {
+      return data.keys().hasAll([
+        'ownerId', 'leadId', 'leadName', 'leadPhone', 'title',
+        'channel', 'dueAt', 'status', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'leadId', 'leadName', 'leadPhone', 'title',
+        'channel', 'dueAt', 'status', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.leadId) &&
+      data.leadName is string && data.leadName.size() >= 1 && data.leadName.size() <= 120 &&
+      isValidPhone(data.leadPhone) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+      data.channel in ['Call', 'WhatsApp', 'Email', 'Meeting'] &&
+      data.dueAt is string && data.dueAt.size() >= 10 && data.dueAt.size() <= 40 &&
+      data.status in ['pending', 'completed'] &&
+      data.notes is string && data.notes.size() <= 1000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTemplate(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'body', 'isDefault', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerId', 'title', 'category', 'body', 'isDefault', 'createdAt', 'updatedAt']) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+      data.category in ['First Touch', 'Follow-Up', 'Proposal', 'Check-In', 'Closing'] &&
+      data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+      data.isDefault is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection: Leads ---
+    match /leads/{leadId} {
+      allow get: if isSignedIn() && isValidId(leadId) && isOwnerData(existing());
+      allow list: if isSignedIn() && isOwnerData(existing());
+
+      allow create: if isAuthenticatedWriter() &&
+        isValidId(leadId) &&
+        isValidLead(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticatedWriter() &&
+        isValidId(leadId) &&
+        isValidLead(incoming()) &&
+        isOwnerData(existing()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Edit full lead details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'whatsappPhone', 'email', 'company',
+            'source', 'stage', 'priority', 'dealValue', 'notes',
+            'nextFollowUpAt', 'lastContactedAt', 'updatedAt'
+          ]) ||
+          // Action 2: Quick pipeline stage change
+          incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'updatedAt']) ||
+          // Action 3: Log call/WhatsApp touchpoint timestamp
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastContactedAt', 'stage', 'updatedAt']) ||
+          // Action 4: Sync next follow-up timestamp
+          incoming().diff(existing()).affectedKeys().hasOnly(['nextFollowUpAt', 'updatedAt'])
+        );
+
+      allow delete: if isAuthenticatedWriter() && isValidId(leadId) && isOwnerData(existing());
+
+      // --- Subcollection: Lead Activities (Master Gate Relational Sync) ---
+      match /activities/{activityId} {
+        allow get: if isSignedIn() &&
+          isValidId(leadId) &&
+          isValidId(activityId) &&
+          isOwnerData(existing()) &&
+          get(/databases/$(database)/documents/leads/$(leadId)).data.ownerId == request.auth.uid;
+
+        allow list: if isSignedIn() &&
+          isOwnerData(existing()) &&
+          existing().leadId == leadId;
+
+        allow create: if isAuthenticatedWriter() &&
+          isValidId(leadId) &&
+          isValidId(activityId) &&
+          isValidActivity(incoming(), leadId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/leads/$(leadId)) &&
+          get(/databases/$(database)/documents/leads/$(leadId)).data.ownerId == request.auth.uid;
+
+        // Activities are immutable audit timeline entries
+        allow update: if false;
+
+        allow delete: if isAuthenticatedWriter() &&
+          isValidId(leadId) &&
+          isValidId(activityId) &&
+          isOwnerData(existing()) &&
+          get(/databases/$(database)/documents/leads/$(leadId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // --- Collection: Follow-Ups ---
+    match /followups/{followupId} {
+      allow get: if isSignedIn() && isValidId(followupId) && isOwnerData(existing());
+      allow list: if isSignedIn() && isOwnerData(existing());
+
+      allow create: if isAuthenticatedWriter() &&
+        isValidId(followupId) &&
+        isValidFollowUp(incoming()) &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/leads/$(incoming().leadId)) &&
+        get(/databases/$(database)/documents/leads/$(incoming().leadId)).data.ownerId == request.auth.uid;
+
+      allow update: if isAuthenticatedWriter() &&
+        isValidId(followupId) &&
+        isValidFollowUp(incoming()) &&
+        isOwnerData(existing()) &&
+        existing().status != 'completed' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().leadId == existing().leadId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Mark follow-up completed (terminal state transition)
+          (incoming().status == 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 2: Reschedule or edit follow-up details while pending
+          (incoming().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'channel', 'dueAt', 'notes', 'leadName', 'leadPhone', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if isAuthenticatedWriter() && isValidId(followupId) && isOwnerData(existing());
+    }
+
+    // --- Collection: Message Templates ---
+    match /templates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId) && isOwnerData(existing());
+      allow list: if isSignedIn() && isOwnerData(existing());
+
+      allow create: if isAuthenticatedWriter() &&
+        isValidId(templateId) &&
+        isValidTemplate(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAuthenticatedWriter() &&
+        isValidId(templateId) &&
+        isValidTemplate(incoming()) &&
+        isOwnerData(existing()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Edit template content
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'body', 'isDefault', 'updatedAt']) ||
+          // Action 2: Toggle default template flag
+          incoming().diff(existing()).affectedKeys().hasOnly(['isDefault', 'updatedAt'])
+        );
+
+      allow delete: if isAuthenticatedWriter() && isValidId(templateId) && isOwnerData(existing());
+    }
+  }
+}
