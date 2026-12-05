@@ -46,6 +46,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return 'ReachFlow';
   }, [pathname]);
 
+  const isPublicSeoRoute = pathname === '/crm' || pathname.startsWith('/crm/');
+
+  if (isPublicSeoRoute) {
+    return <>{children}</>;
+  }
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">

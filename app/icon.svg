@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="rf-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6" />
+      <stop offset="48%" stop-color="#0F766E" />
+      <stop offset="100%" stop-color="#064E3B" />
+    </linearGradient>
+    <radialGradient id="rf-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(18 14) rotate(48) scale(48)">
+      <stop offset="0%" stop-color="#5EEAD4" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#064E3B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="rf-mark" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#CCFBF1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#rf-bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#rf-glow)" />
+  <rect x="3" y="3" width="58" height="58" rx="15" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="2" />
+
+  <!-- ReachFlow Monogram + Upward Outreach Flow -->
+  <!-- Primary vertical stem & rounded upper bowl -->
+  <path
+    d="M19 46V21.5C19 19.567 20.567 18 22.5 18H33C38.523 18 43 22.029 43 27C43 31.971 38.523 36 33 36H26"
+    stroke="url(#rf-mark)"
+    stroke-width="6.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Dynamic outreach leg sweeping forward -->
+  <path
+    d="M31.5 36L43.5 46"
+    stroke="#6EE7B7"
+    stroke-width="6.5"
+    stroke-linecap="round"
+  />
+  <!-- Luminous outreach signal node at upper right -->
+  <circle cx="46.5" cy="17.5" r="4.5" fill="#6EE7B7" />
+</svg>

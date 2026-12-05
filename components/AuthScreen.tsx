@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   CheckCircle2,
   Eye,
@@ -375,6 +376,20 @@ export function AuthScreen() {
           </div>
         </div>
       </main>
+
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+          <span>© {new Date().getFullYear()} ReachFlow CRM</span>
+          <div className="flex items-center gap-5">
+            <Link href="/crm" className="hover:text-slate-900 transition-colors">
+              CRM Guides & Playbooks
+            </Link>
+            <Link href="/sitemap.xml" className="hover:text-slate-900 transition-colors">
+              Sitemap
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
