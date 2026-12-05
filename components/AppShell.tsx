@@ -46,9 +46,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return 'ReachFlow';
   }, [pathname]);
 
-  const isPublicSeoRoute = pathname === '/crm' || pathname.startsWith('/crm/');
+  const isStandaloneRoute =
+    pathname === '/crm' ||
+    pathname.startsWith('/crm/') ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/');
 
-  if (isPublicSeoRoute) {
+  if (isStandaloneRoute) {
     return <>{children}</>;
   }
 

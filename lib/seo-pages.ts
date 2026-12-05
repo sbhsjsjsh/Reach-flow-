@@ -1,5 +1,6 @@
 import { SEO_PAGES_BATCH_1 } from './seo-pages-batch-1';
 import { SEO_PAGES_BATCH_2 } from './seo-pages-batch-2';
+import { SEO_PAGES_BATCH_3 } from './seo-pages-batch-3';
 
 export interface SeoFaqItem {
   question: string;
@@ -332,6 +333,7 @@ export const SEO_PAGES: SeoPageEntry[] = [
   ...CORE_SEO_PAGES,
   ...SEO_PAGES_BATCH_1,
   ...SEO_PAGES_BATCH_2,
+  ...SEO_PAGES_BATCH_3,
 ];
 
 export function getSeoPageBySlug(slug: string): SeoPageEntry | undefined {
