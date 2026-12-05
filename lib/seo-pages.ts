@@ -1,3 +1,5 @@
+import { SEO_PAGES_BATCH_1 } from './seo-pages-batch-1';
+
 export interface SeoFaqItem {
   question: string;
   answer: string;
@@ -28,7 +30,7 @@ export interface SeoPageEntry {
  *  - Entry in /sitemap.xml
  *  - Internal link in the /crm directory hub
  */
-export const SEO_PAGES: SeoPageEntry[] = [
+const CORE_SEO_PAGES: SeoPageEntry[] = [
   {
     slug: 'mobile-crm-with-one-click-whatsapp',
     metaTitle: 'Mobile CRM with One-Click WhatsApp Calling & Follow-Ups',
@@ -325,10 +327,18 @@ export const SEO_PAGES: SeoPageEntry[] = [
   },
 ];
 
+export const SEO_PAGES: SeoPageEntry[] = [...CORE_SEO_PAGES, ...SEO_PAGES_BATCH_1];
+
 export function getSeoPageBySlug(slug: string): SeoPageEntry | undefined {
   return SEO_PAGES.find((page) => page.slug === slug);
 }
 
 export function getRelatedSeoPages(currentSlug: string, limit = 3): SeoPageEntry[] {
-  return SEO_PAGES.filter((page) => page.slug !== currentSlug).slice(0, limit);
+  const currentIndex = SEO_PAGES.findIndex((page) => page.slug === currentSlug);
+  const others = SEO_PAGES.filter((page) => page.slug !== currentSlug);
+  if (currentIndex <= 0 || others.length <= limit) {
+    return others.slice(0, limit);
+  }
+  const rotated = [...others.slice(currentIndex % others.length), ...others.slice(0, currentIndex % others.length)];
+  return rotated.slice(0, limit);
 }
