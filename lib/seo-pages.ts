@@ -1,4 +1,5 @@
 import { SEO_PAGES_BATCH_1 } from './seo-pages-batch-1';
+import { SEO_PAGES_BATCH_2 } from './seo-pages-batch-2';
 
 export interface SeoFaqItem {
   question: string;
@@ -327,7 +328,11 @@ const CORE_SEO_PAGES: SeoPageEntry[] = [
   },
 ];
 
-export const SEO_PAGES: SeoPageEntry[] = [...CORE_SEO_PAGES, ...SEO_PAGES_BATCH_1];
+export const SEO_PAGES: SeoPageEntry[] = [
+  ...CORE_SEO_PAGES,
+  ...SEO_PAGES_BATCH_1,
+  ...SEO_PAGES_BATCH_2,
+];
 
 export function getSeoPageBySlug(slug: string): SeoPageEntry | undefined {
   return SEO_PAGES.find((page) => page.slug === slug);
