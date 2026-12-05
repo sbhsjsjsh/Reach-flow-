@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="p-4 border-t border-slate-200 space-y-3">
           <div className="min-w-0 px-2">
             <p className="text-xs font-semibold text-slate-900 truncate">
-              @{usernameLabel}
+              {usernameLabel}
             </p>
             <p className="text-xs text-slate-500 truncate">Signed in</p>
           </div>

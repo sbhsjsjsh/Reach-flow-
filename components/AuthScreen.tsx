@@ -16,9 +16,10 @@ import { useCrm } from './CrmProvider';
 type AuthMode = 'signin' | 'signup';
 
 export function AuthScreen() {
-  const { signInWithUsername, signUpWithUsername } = useCrm();
+  const { signInWithPassword, signUpWithPassword, signInWithUsername } = useCrm();
 
-  const [mode, setMode] = useState<AuthMode>('signin');
+  const [mode, setMode] = useState<AuthMode>('signup');
+  const [useLegacyUsername, setUseLegacyUsername] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -28,35 +29,42 @@ export function AuthScreen() {
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
+    setUseLegacyUsername(false);
     setErrorMsg('');
+    setConfirmPassword('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
-    const cleanUsername = username.trim().replace(/^@+/, '');
-    if (cleanUsername.length < 3) {
-      setErrorMsg('Please enter a username (at least 3 characters).');
-      return;
-    }
-
-    if (password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters.');
-      return;
-    }
-
-    if (mode === 'signup' && password !== confirmPassword) {
-      setErrorMsg('Passwords do not match.');
+    if (mode === 'signup') {
+      if (password.length < 8) {
+        setErrorMsg('Password must be at least 8 characters.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setErrorMsg('Passwords do not match.');
+        return;
+      }
+    } else if (password.length < 6) {
+      setErrorMsg('Please enter your password.');
       return;
     }
 
     setSubmitting(true);
     try {
       if (mode === 'signup') {
-        await signUpWithUsername(cleanUsername, password);
-      } else {
+        await signUpWithPassword(password);
+      } else if (useLegacyUsername) {
+        const cleanUsername = username.trim().replace(/^@+/, '');
+        if (cleanUsername.length < 3) {
+          setErrorMsg('Please enter your username.');
+          return;
+        }
         await signInWithUsername(cleanUsername, password);
+      } else {
+        await signInWithPassword(password);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Authentication failed.');
@@ -91,17 +99,6 @@ export function AuthScreen() {
               <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
                 <button
                   type="button"
-                  onClick={() => switchMode('signin')}
-                  className={`min-h-[42px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    mode === 'signin'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
                   onClick={() => switchMode('signup')}
                   className={`min-h-[42px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     mode === 'signup'
@@ -110,6 +107,17 @@ export function AuthScreen() {
                   }`}
                 >
                   Create Account
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode('signin')}
+                  className={`min-h-[42px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    mode === 'signin'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Sign In
                 </button>
               </div>
 
@@ -123,33 +131,30 @@ export function AuthScreen() {
                   </div>
                 )}
 
-                <div>
-                  <label htmlFor="auth-username" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Username
-                  </label>
-                  <div className="relative">
-                    <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="auth-username"
-                      type="text"
-                      autoComplete="username"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      required
-                      minLength={3}
-                      maxLength={30}
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="e.g. rahul_sales"
-                      className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
-                    />
+                {mode === 'signin' && useLegacyUsername && (
+                  <div>
+                    <label htmlFor="auth-username" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      Username
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="auth-username"
+                        type="text"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        required
+                        minLength={3}
+                        maxLength={30}
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="Enter your username"
+                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
+                      />
+                    </div>
                   </div>
-                  {mode === 'signup' && (
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      3–30 characters: letters, numbers, dots, hyphens, or underscores. No email needed.
-                    </p>
-                  )}
-                </div>
+                )}
 
                 <div>
                   <label htmlFor="auth-password" className="block text-xs font-medium text-slate-700 mb-1.5">
@@ -162,10 +167,14 @@ export function AuthScreen() {
                       type={showPassword ? 'text' : 'password'}
                       autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                       required
-                      minLength={6}
+                      minLength={mode === 'signup' ? 8 : 6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
+                      placeholder={
+                        mode === 'signup'
+                          ? 'Create a unique password (min 8 chars)'
+                          : 'Enter your password'
+                      }
                       className="w-full min-h-[44px] pl-10 pr-12 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
                     />
                     <button
@@ -177,6 +186,11 @@ export function AuthScreen() {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+                  {mode === 'signup' && (
+                    <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                      Only a password is required. Pick a unique 8+ character password (like a name + numbers) and save it safely.
+                    </p>
+                  )}
                 </div>
 
                 {mode === 'signup' && (
@@ -191,7 +205,7 @@ export function AuthScreen() {
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="new-password"
                         required
-                        minLength={6}
+                        minLength={8}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Re-enter your password"
@@ -216,21 +230,37 @@ export function AuthScreen() {
                 </button>
               </form>
 
-              <div className="pt-2 border-t border-slate-100 text-center">
+              <div className="pt-2 border-t border-slate-100 text-center space-y-2">
                 {mode === 'signin' ? (
-                  <p className="text-xs text-slate-500">
-                    New to ReachFlow?{' '}
-                    <button
-                      type="button"
-                      onClick={() => switchMode('signup')}
-                      className="font-semibold text-teal-700 hover:underline cursor-pointer"
-                    >
-                      Create an account instantly
-                    </button>
-                  </p>
+                  <>
+                    <p className="text-xs text-slate-500">
+                      New to ReachFlow?{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchMode('signup')}
+                        className="font-semibold text-teal-700 hover:underline cursor-pointer"
+                      >
+                        Create an account with password
+                      </button>
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUseLegacyUsername((prev) => !prev);
+                          setErrorMsg('');
+                        }}
+                        className="hover:text-slate-700 hover:underline cursor-pointer"
+                      >
+                        {useLegacyUsername
+                          ? 'Switch back to password-only sign in'
+                          : 'Have an older username account?'}
+                      </button>
+                    </p>
+                  </>
                 ) : (
                   <p className="text-xs text-slate-500">
-                    Already have a username?{' '}
+                    Already created a password?{' '}
                     <button
                       type="button"
                       onClick={() => switchMode('signin')}
@@ -251,7 +281,7 @@ export function AuthScreen() {
                 Follow up every lead on call or WhatsApp in one tap.
               </h1>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-lg">
-                Pick a username and password to start immediately—no email verification required.
+                Just set a password to create your workspace instantly—no email required.
                 Save leads, track follow-ups, and launch calls or WhatsApp chats from any phone or desktop.
               </p>
             </div>
@@ -288,7 +318,7 @@ export function AuthScreen() {
                 <div>
                   <p className="text-sm font-medium text-slate-900">Private Cloud Workspace</p>
                   <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                    Every username has its own isolated storage for leads, reminders, and activity notes.
+                    Each password unlocks its own private, isolated storage for leads, reminders, and notes.
                   </p>
                 </div>
               </div>
@@ -302,7 +332,7 @@ export function AuthScreen() {
           <span>© {new Date().getFullYear()} ReachFlow CRM</span>
           <div className="flex items-center gap-5">
             <Link href="/crm" className="hover:text-slate-900 transition-colors">
-              CRM Guides & Playbooks
+              CRM Guides &amp; Playbooks
             </Link>
             <Link href="/sitemap.xml" className="hover:text-slate-900 transition-colors">
               Sitemap

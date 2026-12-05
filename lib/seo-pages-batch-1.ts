@@ -347,7 +347,7 @@ export const SEO_PAGES_BATCH_1: SeoPageEntry[] = [
       {
         question: 'Can individual auto sales reps use ReachFlow for their personal book of business?',
         answer:
-          'Yes. Each rep creates a private account with email and password so their leads, notes, and follow-ups stay organized on their phone.',
+          'Yes. Each rep creates a private password-protected account so their leads, notes, and follow-ups stay organized on their phone.',
       },
       {
         question: 'How fast can I reschedule if a buyer says call me next weekend?',
@@ -1128,7 +1128,7 @@ export const SEO_PAGES_BATCH_1: SeoPageEntry[] = [
       {
         question: 'Is borrower contact information kept private to my account?',
         answer:
-          'Yes. Every ReachFlow account is protected by email/password authentication and owner-only Firestore security rules.',
+          'Yes. Every ReachFlow account is protected by password authentication and owner-only Firestore security rules.',
       },
       {
         question: 'Can I prioritize urgent closing files?',
@@ -1180,7 +1180,7 @@ export const SEO_PAGES_BATCH_1: SeoPageEntry[] = [
       {
         step: 'Create your free ReachFlow account',
         detail:
-          'Sign up with email and password in seconds—no complex column setup required.',
+          'Sign up with just a password in seconds—no email or complex column setup required.',
       },
       {
         step: 'Add active leads with follow-up dates',

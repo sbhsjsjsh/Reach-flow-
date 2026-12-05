@@ -40,8 +40,9 @@ interface CrmContextValue {
   leads: Lead[];
   followUps: FollowUp[];
   templates: MessageTemplate[];
+  signInWithPassword: (password: string) => Promise<void>;
+  signUpWithPassword: (password: string) => Promise<void>;
   signInWithUsername: (username: string, password: string) => Promise<void>;
-  signUpWithUsername: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   loadStarterData: () => Promise<void>;
   seeding: boolean;
@@ -66,25 +67,57 @@ interface CrmContextValue {
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,30}$/;
 const INTERNAL_AUTH_DOMAIN = 'users.reachflow.app';
+const BLOCKED_COMMON_PASSWORDS = new Set([
+  '12345678',
+  '123456789',
+  '1234567890',
+  '00000000',
+  '11111111',
+  'password',
+  'password1',
+  'password123',
+  'qwerty123',
+  'qwertyui',
+  'abcdefgh',
+  'admin123',
+  'welcome1',
+  'reachflow',
+]);
 
-function normalizeUsernameToAuthId(rawUsername: string): { displayUsername: string; authEmail: string } {
-  const trimmed = rawUsername.trim().replace(/^@+/, '');
-  // Allow existing legacy email accounts to sign in seamlessly if user types '@'
-  if (trimmed.includes('@')) {
-    return {
-      displayUsername: trimmed.split('@')[0] || trimmed,
-      authEmail: trimmed.toLowerCase(),
-    };
+async function derivePasswordAccountId(password: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`reachflow-pw-v1:${password}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const hex = Array.from(new Uint8Array(digest))
+    .slice(0, 16)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return `pw_${hex}@${INTERNAL_AUTH_DOMAIN}`;
+}
+
+function validateNewPassword(password: string): void {
+  if (password.length < 8) {
+    throw new Error('Password must be at least 8 characters.');
   }
+  if (password.length > 128) {
+    throw new Error('Password must be 128 characters or fewer.');
+  }
+  const lower = password.toLowerCase().trim();
+  const isRepeatedChar = /^([\s\S])\1+$/.test(lower);
+  if (isRepeatedChar || BLOCKED_COMMON_PASSWORDS.has(lower)) {
+    throw new Error(
+      'Please choose a more unique password (combine a word and numbers so your account stays private).'
+    );
+  }
+}
+
+function normalizeLegacyUsername(rawUsername: string): string {
+  const trimmed = rawUsername.trim().replace(/^@+/, '');
   if (!USERNAME_PATTERN.test(trimmed)) {
     throw new Error(
       'Username must be 3–30 characters using only letters, numbers, dots, hyphens, or underscores.'
     );
   }
-  return {
-    displayUsername: trimmed,
-    authEmail: `${trimmed.toLowerCase()}@${INTERNAL_AUTH_DOMAIN}`,
-  };
+  return `${trimmed.toLowerCase()}@${INTERNAL_AUTH_DOMAIN}`;
 }
 
 function formatAuthError(error: unknown): string {
@@ -93,18 +126,16 @@ function formatAuthError(error: unknown): string {
       case 'auth/invalid-credential':
       case 'auth/wrong-password':
       case 'auth/user-not-found':
-        return 'Invalid username or password. Please check and try again.';
+        return 'Incorrect password. Please check and try again, or create a new account.';
       case 'auth/email-already-in-use':
-        return 'This username is already taken. Sign in or pick a different username.';
-      case 'auth/invalid-email':
-        return 'Username must be 3–30 characters using letters, numbers, dots, hyphens, or underscores.';
+        return 'This password is already used by an existing account. Sign in with it or choose a different password.';
       case 'auth/weak-password':
-        return 'Password is too weak. Please use at least 6 characters.';
+        return 'Password is too weak. Please use at least 8 characters.';
       case 'auth/too-many-requests':
         return 'Too many attempts. Please wait a moment and try again.';
       case 'auth/operation-not-allowed':
       case 'auth/configuration-not-found':
-        return 'Email/Password sign-in provider must be enabled in Firebase Console (Authentication > Sign-in method) to allow username & password login.';
+        return 'Password sign-in is not enabled yet in Firebase Console (Authentication > Sign-in method > Email/Password). Enable it once to allow password accounts.';
       case 'auth/network-request-failed':
         return 'Network error. Check your internet connection and try again.';
       default:
@@ -213,11 +244,14 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     };
   }, [uid, showToast]);
 
-  const signInWithUsername = useCallback(
-    async (username: string, password: string) => {
+  const signInWithPassword = useCallback(
+    async (password: string) => {
       try {
-        const { authEmail } = normalizeUsernameToAuthId(username);
-        await signInWithEmailAndPassword(auth, authEmail, password);
+        if (!password || password.length < 6) {
+          throw new Error('Please enter your password.');
+        }
+        const internalId = await derivePasswordAccountId(password);
+        await signInWithEmailAndPassword(auth, internalId, password);
         showToast('Signed in to ReachFlow CRM', 'success');
       } catch (error) {
         throw new Error(formatAuthError(error));
@@ -226,21 +260,29 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const signUpWithUsername = useCallback(
-    async (username: string, password: string) => {
+  const signUpWithPassword = useCallback(
+    async (password: string) => {
       try {
-        const trimmed = username.trim().replace(/^@+/, '');
-        if (!USERNAME_PATTERN.test(trimmed)) {
-          throw new Error(
-            'Username must be 3–30 characters using only letters, numbers, dots, hyphens, or underscores.'
-          );
-        }
-        const authEmail = `${trimmed.toLowerCase()}@${INTERNAL_AUTH_DOMAIN}`;
-        const credential = await createUserWithEmailAndPassword(auth, authEmail, password);
-        await updateProfile(credential.user, { displayName: trimmed });
+        validateNewPassword(password);
+        const internalId = await derivePasswordAccountId(password);
+        const credential = await createUserWithEmailAndPassword(auth, internalId, password);
+        await updateProfile(credential.user, { displayName: 'My Workspace' });
         await credential.user.reload();
         setUser(auth.currentUser);
-        showToast(`Welcome @${trimmed} — account ready`, 'success');
+        showToast('Account created — workspace ready', 'success');
+      } catch (error) {
+        throw new Error(formatAuthError(error));
+      }
+    },
+    [showToast]
+  );
+
+  const signInWithUsername = useCallback(
+    async (username: string, password: string) => {
+      try {
+        const authEmail = normalizeLegacyUsername(username);
+        await signInWithEmailAndPassword(auth, authEmail, password);
+        showToast('Signed in to ReachFlow CRM', 'success');
       } catch (error) {
         throw new Error(formatAuthError(error));
       }
@@ -311,8 +353,12 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
   const usernameLabel = useMemo(() => {
     if (!user) return '';
     if (user.displayName) return user.displayName;
-    if (user.email) return user.email.split('@')[0] || 'Account';
-    return 'Account';
+    if (user.email) {
+      const localPart = user.email.split('@')[0] || '';
+      if (localPart.startsWith('pw_')) return 'My Workspace';
+      return localPart ? `@${localPart}` : 'My Workspace';
+    }
+    return 'My Workspace';
   }, [user]);
 
   const value = useMemo<CrmContextValue>(
@@ -324,8 +370,9 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
       leads,
       followUps,
       templates,
+      signInWithPassword,
+      signUpWithPassword,
       signInWithUsername,
-      signUpWithUsername,
       signOut,
       loadStarterData,
       seeding,
@@ -351,8 +398,9 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
       leads,
       followUps,
       templates,
+      signInWithPassword,
+      signUpWithPassword,
       signInWithUsername,
-      signUpWithUsername,
       signOut,
       loadStarterData,
       seeding,

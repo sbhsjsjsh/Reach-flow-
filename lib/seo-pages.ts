@@ -145,7 +145,7 @@ const CORE_SEO_PAGES: SeoPageEntry[] = [
       {
         title: 'Zero-Training Setup',
         detail:
-          'Create an account with email and password in seconds and start adding leads immediately—no complex configuration required.',
+          'Create an account with just a password in seconds and start adding leads immediately—no email or complex configuration required.',
       },
     ],
     workflowSteps: [
@@ -181,7 +181,7 @@ const CORE_SEO_PAGES: SeoPageEntry[] = [
       {
         question: 'Is my customer list private to my account?',
         answer:
-          'Yes. Every user signs in with their own email and password, and database security rules strictly isolate each workspace to its owner.',
+          'Yes. Every user unlocks their workspace with their private password, and database security rules strictly isolate each workspace to its owner.',
       },
     ],
   },
