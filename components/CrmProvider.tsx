@@ -12,7 +12,6 @@ import {
   User,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   updateProfile,
@@ -35,14 +34,14 @@ interface ToastState {
 
 interface CrmContextValue {
   user: User | null;
+  usernameLabel: string;
   authLoading: boolean;
   dataLoading: boolean;
   leads: Lead[];
   followUps: FollowUp[];
   templates: MessageTemplate[];
-  signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (name: string, email: string, password: string) => Promise<void>;
-  sendPasswordReset: (email: string) => Promise<void>;
+  signInWithUsername: (username: string, password: string) => Promise<void>;
+  signUpWithUsername: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   loadStarterData: () => Promise<void>;
   seeding: boolean;
@@ -65,24 +64,47 @@ interface CrmContextValue {
   showToast: (message: string, tone?: 'default' | 'success' | 'error') => void;
 }
 
+const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,30}$/;
+const INTERNAL_AUTH_DOMAIN = 'users.reachflow.app';
+
+function normalizeUsernameToAuthId(rawUsername: string): { displayUsername: string; authEmail: string } {
+  const trimmed = rawUsername.trim().replace(/^@+/, '');
+  // Allow existing legacy email accounts to sign in seamlessly if user types '@'
+  if (trimmed.includes('@')) {
+    return {
+      displayUsername: trimmed.split('@')[0] || trimmed,
+      authEmail: trimmed.toLowerCase(),
+    };
+  }
+  if (!USERNAME_PATTERN.test(trimmed)) {
+    throw new Error(
+      'Username must be 3–30 characters using only letters, numbers, dots, hyphens, or underscores.'
+    );
+  }
+  return {
+    displayUsername: trimmed,
+    authEmail: `${trimmed.toLowerCase()}@${INTERNAL_AUTH_DOMAIN}`,
+  };
+}
+
 function formatAuthError(error: unknown): string {
   if (error instanceof FirebaseError) {
     switch (error.code) {
       case 'auth/invalid-credential':
       case 'auth/wrong-password':
       case 'auth/user-not-found':
-        return 'Invalid email or password. Please check your credentials and try again.';
+        return 'Invalid username or password. Please check and try again.';
       case 'auth/email-already-in-use':
-        return 'An account with this email already exists. Switch to Sign In instead.';
+        return 'This username is already taken. Sign in or pick a different username.';
       case 'auth/invalid-email':
-        return 'Please enter a valid email address.';
+        return 'Username must be 3–30 characters using letters, numbers, dots, hyphens, or underscores.';
       case 'auth/weak-password':
         return 'Password is too weak. Please use at least 6 characters.';
       case 'auth/too-many-requests':
         return 'Too many attempts. Please wait a moment and try again.';
       case 'auth/operation-not-allowed':
       case 'auth/configuration-not-found':
-        return 'Email/Password authentication is not enabled yet in Firebase Console. Enable Email/Password under Authentication > Sign-in method.';
+        return 'Email/Password sign-in provider must be enabled in Firebase Console (Authentication > Sign-in method) to allow username & password login.';
       case 'auth/network-request-failed':
         return 'Network error. Check your internet connection and try again.';
       default:
@@ -191,10 +213,11 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     };
   }, [uid, showToast]);
 
-  const signInWithEmail = useCallback(
-    async (email: string, password: string) => {
+  const signInWithUsername = useCallback(
+    async (username: string, password: string) => {
       try {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
+        const { authEmail } = normalizeUsernameToAuthId(username);
+        await signInWithEmailAndPassword(auth, authEmail, password);
         showToast('Signed in to ReachFlow CRM', 'success');
       } catch (error) {
         throw new Error(formatAuthError(error));
@@ -203,29 +226,21 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const signUpWithEmail = useCallback(
-    async (name: string, email: string, password: string) => {
+  const signUpWithUsername = useCallback(
+    async (username: string, password: string) => {
       try {
-        const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        const cleanName = name.trim();
-        if (cleanName) {
-          await updateProfile(credential.user, { displayName: cleanName });
-          await credential.user.reload();
-          setUser(auth.currentUser);
+        const trimmed = username.trim().replace(/^@+/, '');
+        if (!USERNAME_PATTERN.test(trimmed)) {
+          throw new Error(
+            'Username must be 3–30 characters using only letters, numbers, dots, hyphens, or underscores.'
+          );
         }
-        showToast('Account created — welcome to ReachFlow CRM', 'success');
-      } catch (error) {
-        throw new Error(formatAuthError(error));
-      }
-    },
-    [showToast]
-  );
-
-  const sendPasswordReset = useCallback(
-    async (email: string) => {
-      try {
-        await sendPasswordResetEmail(auth, email.trim());
-        showToast('Password reset link sent to your email', 'success');
+        const authEmail = `${trimmed.toLowerCase()}@${INTERNAL_AUTH_DOMAIN}`;
+        const credential = await createUserWithEmailAndPassword(auth, authEmail, password);
+        await updateProfile(credential.user, { displayName: trimmed });
+        await credential.user.reload();
+        setUser(auth.currentUser);
+        showToast(`Welcome @${trimmed} — account ready`, 'success');
       } catch (error) {
         throw new Error(formatAuthError(error));
       }
@@ -293,17 +308,24 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
 
   const dataLoading = Boolean(uid) && (!leadsLoaded || !followUpsLoaded || !templatesLoaded);
 
+  const usernameLabel = useMemo(() => {
+    if (!user) return '';
+    if (user.displayName) return user.displayName;
+    if (user.email) return user.email.split('@')[0] || 'Account';
+    return 'Account';
+  }, [user]);
+
   const value = useMemo<CrmContextValue>(
     () => ({
       user,
+      usernameLabel,
       authLoading,
       dataLoading,
       leads,
       followUps,
       templates,
-      signInWithEmail,
-      signUpWithEmail,
-      sendPasswordReset,
+      signInWithUsername,
+      signUpWithUsername,
       signOut,
       loadStarterData,
       seeding,
@@ -323,14 +345,14 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       user,
+      usernameLabel,
       authLoading,
       dataLoading,
       leads,
       followUps,
       templates,
-      signInWithEmail,
-      signUpWithEmail,
-      sendPasswordReset,
+      signInWithUsername,
+      signUpWithUsername,
       signOut,
       loadStarterData,
       seeding,

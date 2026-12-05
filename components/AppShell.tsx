@@ -27,7 +27,7 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, authLoading, signOut, openAddLead, followUps } = useCrm();
+  const { user, usernameLabel, authLoading, signOut, openAddLead, followUps } = useCrm();
 
   const dueCount = useMemo(() => {
     return followUps.filter((f) => {
@@ -113,10 +113,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="p-4 border-t border-slate-200 space-y-3">
           <div className="min-w-0 px-2">
-            <p className="text-xs font-medium text-slate-900 truncate">
-              {user.displayName || 'Workspace Owner'}
+            <p className="text-xs font-semibold text-slate-900 truncate">
+              @{usernameLabel}
             </p>
-            <p className="text-xs text-slate-500 truncate">{user.email}</p>
+            <p className="text-xs text-slate-500 truncate">Signed in</p>
           </div>
           <button
             type="button"
