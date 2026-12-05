@@ -1,5 +1,3 @@
-import { Timestamp } from 'firebase/firestore';
-
 export type LeadStage = 'New' | 'Contacted' | 'Qualified' | 'Proposal' | 'Won' | 'Lost';
 export type LeadSource =
   | 'Website'
@@ -46,9 +44,6 @@ export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
   'Closing',
 ];
 
-/**
- * Verbatim validation boundaries synced with firebase-blueprint.json & firestore.rules
- */
 export const FIELD_LIMITS = {
   NAME_MAX: 120,
   PHONE_MIN: 3,
@@ -81,8 +76,8 @@ export interface Lead {
   notes: string;
   nextFollowUpAt: string;
   lastContactedAt: string;
-  createdAt?: Timestamp | null;
-  updatedAt?: Timestamp | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface LeadInput {
@@ -106,7 +101,7 @@ export interface LeadActivity {
   leadId: string;
   type: ActivityType;
   summary: string;
-  createdAt?: Timestamp | null;
+  createdAt?: string | null;
 }
 
 export interface FollowUp {
@@ -120,8 +115,8 @@ export interface FollowUp {
   dueAt: string;
   status: FollowUpStatus;
   notes: string;
-  createdAt?: Timestamp | null;
-  updatedAt?: Timestamp | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface FollowUpInput {
@@ -141,8 +136,8 @@ export interface MessageTemplate {
   category: TemplateCategory;
   body: string;
   isDefault: boolean;
-  createdAt?: Timestamp | null;
-  updatedAt?: Timestamp | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface TemplateInput {
@@ -150,4 +145,11 @@ export interface TemplateInput {
   category: TemplateCategory;
   body: string;
   isDefault: boolean;
+}
+
+export interface SheetInfo {
+  id: string;
+  name: string;
+  url: string;
+  modifiedTime?: string;
 }

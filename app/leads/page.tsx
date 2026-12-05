@@ -16,13 +16,12 @@ import {
   formatDueLabel,
   getDueBucket,
 } from '@/lib/contact-actions';
-import { updateLeadStage } from '@/lib/crm-service';
 
 export default function LeadsPage() {
   const {
-    user,
     leads,
     dataLoading,
+    changeLeadStage,
     openAddLead,
     openScheduleFollowUp,
     loadStarterData,
@@ -62,10 +61,12 @@ export default function LeadsPage() {
     previousStage: LeadStage,
     nextStage: LeadStage
   ) => {
-    if (!user || previousStage === nextStage) return;
+    if (previousStage === nextStage) return;
     try {
-      await updateLeadStage(user.uid, leadId, previousStage, nextStage);
-      showToast(`Moved lead to ${nextStage}`, 'success');
+      const ok = await changeLeadStage(leadId, nextStage);
+      if (ok) {
+        showToast(`Moved lead to ${nextStage}`, 'success');
+      }
     } catch {
       showToast('Could not update stage', 'error');
     }

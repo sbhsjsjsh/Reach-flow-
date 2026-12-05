@@ -9,7 +9,6 @@ import {
   getDefaultWhatsAppMessage,
   interpolateTemplate,
 } from '@/lib/contact-actions';
-import { logOutreachTouchpoint } from '@/lib/crm-service';
 import { Lead } from '@/lib/types';
 import { useCrm } from './CrmProvider';
 
@@ -26,7 +25,7 @@ export function WhatsAppComposerSheet() {
 }
 
 function WhatsAppComposerDialog({ whatsAppLead }: { whatsAppLead: Lead }) {
-  const { user, templates, closeWhatsAppComposer, showToast } = useCrm();
+  const { templates, logOutreach, closeWhatsAppComposer, showToast } = useCrm();
 
   const defaultTpl = templates.find((t) => t.isDefault) || templates[0];
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
@@ -50,15 +49,12 @@ function WhatsAppComposerDialog({ whatsAppLead }: { whatsAppLead: Lead }) {
   };
 
   const handleSendClick = () => {
-    if (user) {
-      const preview = message.trim().slice(0, 140);
-      void logOutreachTouchpoint(
-        user.uid,
-        whatsAppLead,
-        'whatsapp',
-        preview ? `Sent WhatsApp message: "${preview}"` : `Opened WhatsApp chat with ${whatsAppLead.name}`
-      ).catch(() => {});
-    }
+    const preview = message.trim().slice(0, 140);
+    logOutreach(
+      whatsAppLead,
+      'whatsapp',
+      preview ? `Sent WhatsApp message: "${preview}"` : `Opened WhatsApp chat with ${whatsAppLead.name}`
+    );
     showToast(`Opening WhatsApp for ${whatsAppLead.name}`, 'success');
     closeWhatsAppComposer();
   };
@@ -155,9 +151,7 @@ function WhatsAppComposerDialog({ whatsAppLead }: { whatsAppLead: Lead }) {
             <a
               href={telHref}
               onClick={() => {
-                if (user) {
-                  void logOutreachTouchpoint(user.uid, whatsAppLead, 'call').catch(() => {});
-                }
+                logOutreach(whatsAppLead, 'call');
                 closeWhatsAppComposer();
               }}
               className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"

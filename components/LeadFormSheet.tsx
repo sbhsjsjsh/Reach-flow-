@@ -13,7 +13,6 @@ import {
   LeadSource,
   LeadStage,
 } from '@/lib/types';
-import { createFollowUp, createLead, updateLeadDetails } from '@/lib/crm-service';
 import { sanitizePhoneInput } from '@/lib/contact-actions';
 import { useCrm } from './CrmProvider';
 
@@ -32,7 +31,7 @@ export function LeadFormSheet() {
 }
 
 function LeadFormDialog({ editingLead }: { editingLead: Lead | null }) {
-  const { user, closeLeadSheet, showToast } = useCrm();
+  const { addLead, editLead, closeLeadSheet, showToast } = useCrm();
 
   const [name, setName] = useState(editingLead?.name ?? '');
   const [phone, setPhone] = useState(editingLead?.phone ?? '');
@@ -71,7 +70,6 @@ function LeadFormDialog({ editingLead }: { editingLead: Lead | null }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
     setErrorMsg('');
 
     const cleanName = name.trim();
@@ -92,7 +90,7 @@ function LeadFormDialog({ editingLead }: { editingLead: Lead | null }) {
     setSubmitting(true);
     try {
       if (editingLead) {
-        await updateLeadDetails(editingLead.id, {
+        const updated = await editLead(editingLead.id, {
           name: cleanName,
           phone: cleanPhone,
           whatsappPhone: cleanWa,
@@ -106,35 +104,37 @@ function LeadFormDialog({ editingLead }: { editingLead: Lead | null }) {
           nextFollowUpAt: editingLead.nextFollowUpAt || '',
           lastContactedAt: editingLead.lastContactedAt || '',
         });
+        if (!updated) return;
         showToast(`Updated ${cleanName}`, 'success');
       } else {
         const nextDue = computePresetIso(followUpPreset);
-        const newLeadId = await createLead(user.uid, {
-          name: cleanName,
-          phone: cleanPhone,
-          whatsappPhone: cleanWa,
-          email: email.trim(),
-          company: company.trim(),
-          source,
-          stage,
-          priority,
-          dealValue: Number.isFinite(parsedValue) ? parsedValue : 0,
-          notes: notes.trim(),
-          nextFollowUpAt: nextDue,
-          lastContactedAt: '',
-        });
-
-        if (nextDue) {
-          await createFollowUp(user.uid, {
-            leadId: newLeadId,
-            leadName: cleanName,
-            leadPhone: cleanPhone,
-            title: `Follow up with ${cleanName}`,
-            channel: source === 'WhatsApp' ? 'WhatsApp' : 'Call',
-            dueAt: nextDue,
-            notes: '',
-          });
-        }
+        const createdId = await addLead(
+          {
+            name: cleanName,
+            phone: cleanPhone,
+            whatsappPhone: cleanWa,
+            email: email.trim(),
+            company: company.trim(),
+            source,
+            stage,
+            priority,
+            dealValue: Number.isFinite(parsedValue) ? parsedValue : 0,
+            notes: notes.trim(),
+            nextFollowUpAt: nextDue,
+            lastContactedAt: '',
+          },
+          nextDue
+            ? {
+                leadName: cleanName,
+                leadPhone: cleanPhone,
+                title: `Follow up with ${cleanName}`,
+                channel: source === 'WhatsApp' ? 'WhatsApp' : 'Call',
+                dueAt: nextDue,
+                notes: '',
+              }
+            : null
+        );
+        if (!createdId) return;
         showToast(`Added ${cleanName} to your pipeline`, 'success');
       }
       closeLeadSheet();

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -18,13 +18,6 @@ import {
 } from 'lucide-react';
 import { useCrm } from '@/components/CrmProvider';
 import { QuickOutreachButtons } from '@/components/QuickOutreachButtons';
-import {
-  addLeadActivity,
-  completeFollowUp,
-  deleteLead,
-  subscribeToLeadActivities,
-  updateLeadStage,
-} from '@/lib/crm-service';
 import { FIELD_LIMITS, LEAD_STAGES, LeadActivity, LeadStage } from '@/lib/types';
 import {
   formatCurrency,
@@ -39,10 +32,14 @@ export default function LeadDetailPage() {
   const leadId = typeof params?.id === 'string' ? params.id : '';
 
   const {
-    user,
     leads,
     followUps,
+    activities: allActivities,
     dataLoading,
+    changeLeadStage,
+    addActivity,
+    removeLead,
+    markFollowUpComplete,
     openEditLead,
     openScheduleFollowUp,
     openWhatsAppComposer,
@@ -54,26 +51,23 @@ export default function LeadDetailPage() {
     () => followUps.filter((f) => f.leadId === leadId),
     [followUps, leadId]
   );
+  const activities = useMemo(
+    () => allActivities.filter((a) => a.leadId === leadId),
+    [allActivities, leadId]
+  );
 
-  const [activities, setActivities] = useState<LeadActivity[]>([]);
   const [noteText, setNoteText] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const uid = user?.uid ?? null;
-
-  useEffect(() => {
-    if (!uid || !leadId) return;
-    const unsub = subscribeToLeadActivities(uid, leadId, setActivities);
-    return () => unsub();
-  }, [uid, leadId]);
-
   const handleStageChange = async (nextStage: LeadStage) => {
-    if (!user || !lead || lead.stage === nextStage) return;
+    if (!lead || lead.stage === nextStage) return;
     try {
-      await updateLeadStage(user.uid, lead.id, lead.stage, nextStage);
-      showToast(`Stage updated to ${nextStage}`, 'success');
+      const ok = await changeLeadStage(lead.id, nextStage);
+      if (ok) {
+        showToast(`Stage updated to ${nextStage}`, 'success');
+      }
     } catch {
       showToast('Could not update stage', 'error');
     }
@@ -81,12 +75,14 @@ export default function LeadDetailPage() {
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !lead || !noteText.trim() || savingNote) return;
+    if (!lead || !noteText.trim() || savingNote) return;
     setSavingNote(true);
     try {
-      await addLeadActivity(user.uid, lead.id, 'note', noteText.trim());
-      setNoteText('');
-      showToast('Note added to timeline', 'success');
+      const ok = await addActivity(lead.id, 'note', noteText.trim());
+      if (ok) {
+        setNoteText('');
+        showToast('Note added to timeline', 'success');
+      }
     } catch {
       showToast('Could not save note', 'error');
     } finally {
@@ -98,9 +94,13 @@ export default function LeadDetailPage() {
     if (!lead || deleting) return;
     setDeleting(true);
     try {
-      await deleteLead(lead.id);
-      showToast(`Deleted ${lead.name}`);
-      router.push('/leads');
+      const deleted = await removeLead(lead.id);
+      if (deleted) {
+        showToast(`Deleted ${lead.name}`);
+        router.push('/leads');
+      } else {
+        setDeleting(false);
+      }
     } catch {
       showToast('Could not delete lead', 'error');
       setDeleting(false);
@@ -322,10 +322,11 @@ export default function LeadDetailPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            if (!user) return;
                             try {
-                              await completeFollowUp(user.uid, fup);
-                              showToast('Follow-up marked complete', 'success');
+                              const ok = await markFollowUpComplete(fup);
+                              if (ok) {
+                                showToast('Follow-up marked complete', 'success');
+                              }
                             } catch {
                               showToast('Could not complete follow-up', 'error');
                             }
@@ -409,9 +410,7 @@ export default function LeadDetailPage() {
                       {act.summary}
                     </p>
                     <p className="text-xs text-slate-400 mt-1 font-mono tabular-nums">
-                      {act.createdAt?.toDate
-                        ? formatRelativeTime(act.createdAt.toDate())
-                        : 'Just now'}
+                      {act.createdAt ? formatRelativeTime(act.createdAt) : 'Just now'}
                     </p>
                   </div>
                 </div>

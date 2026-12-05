@@ -8,7 +8,6 @@ import {
   buildWhatsAppHref,
   getDefaultWhatsAppMessage,
 } from '@/lib/contact-actions';
-import { logOutreachTouchpoint } from '@/lib/crm-service';
 import { useCrm } from './CrmProvider';
 
 interface QuickOutreachButtonsProps {
@@ -24,17 +23,14 @@ export function QuickOutreachButtons({
   compact = false,
   showComposerTrigger = false,
 }: QuickOutreachButtonsProps) {
-  const { user, templates, openWhatsAppComposer, showToast } = useCrm();
+  const { templates, logOutreach, openWhatsAppComposer, showToast } = useCrm();
 
   const defaultMessage = getDefaultWhatsAppMessage(lead, templates);
   const telHref = buildTelHref(lead.phone);
   const waHref = buildWhatsAppHref(lead.phone, defaultMessage, lead.whatsappPhone);
 
   const handleLog = (channel: 'call' | 'whatsapp') => {
-    if (!user) return;
-    void logOutreachTouchpoint(user.uid, lead, channel).catch(() => {
-      // Activity log errors should never block native Call / WhatsApp launch
-    });
+    logOutreach(lead, channel);
     showToast(
       channel === 'call'
         ? `Calling ${lead.name} — logged to timeline`

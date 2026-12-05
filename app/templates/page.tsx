@@ -9,12 +9,6 @@ import {
   TEMPLATE_CATEGORIES,
   TemplateCategory,
 } from '@/lib/types';
-import {
-  createTemplate,
-  deleteTemplate,
-  setDefaultTemplate,
-  updateTemplate,
-} from '@/lib/crm-service';
 import { interpolateTemplate } from '@/lib/contact-actions';
 
 const PLACEHOLDERS = [
@@ -25,7 +19,16 @@ const PLACEHOLDERS = [
 ] as const;
 
 export default function TemplatesPage() {
-  const { user, leads, templates, dataLoading, showToast } = useCrm();
+  const {
+    leads,
+    templates,
+    dataLoading,
+    addTemplate,
+    editTemplate,
+    makeDefaultTemplate,
+    removeTemplate,
+    showToast,
+  } = useCrm();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<MessageTemplate | null>(null);
@@ -65,22 +68,26 @@ export default function TemplatesPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !title.trim() || !body.trim() || saving) return;
+    if (!title.trim() || !body.trim() || saving) return;
     setSaving(true);
     try {
       if (editing) {
-        await updateTemplate(
-          editing.id,
-          { title: title.trim(), category, body: body.trim(), isDefault },
-          templates
-        );
+        const ok = await editTemplate(editing.id, {
+          title: title.trim(),
+          category,
+          body: body.trim(),
+          isDefault,
+        });
+        if (!ok) return;
         showToast(`Updated template "${title.trim()}"`, 'success');
       } else {
-        await createTemplate(
-          user.uid,
-          { title: title.trim(), category, body: body.trim(), isDefault },
-          templates
-        );
+        const id = await addTemplate({
+          title: title.trim(),
+          category,
+          body: body.trim(),
+          isDefault,
+        });
+        if (!id) return;
         showToast(`Saved template "${title.trim()}"`, 'success');
       }
       setFormOpen(false);
@@ -94,8 +101,10 @@ export default function TemplatesPage() {
   const handleMakeDefault = async (tpl: MessageTemplate) => {
     if (tpl.isDefault) return;
     try {
-      await setDefaultTemplate(tpl.id, templates);
-      showToast(`"${tpl.title}" is now your one-click WhatsApp default`, 'success');
+      const ok = await makeDefaultTemplate(tpl.id);
+      if (ok) {
+        showToast(`"${tpl.title}" is now your one-click WhatsApp default`, 'success');
+      }
     } catch {
       showToast('Could not update default template', 'error');
     }
@@ -103,8 +112,10 @@ export default function TemplatesPage() {
 
   const handleDelete = async (tpl: MessageTemplate) => {
     try {
-      await deleteTemplate(tpl.id);
-      showToast(`Deleted "${tpl.title}"`);
+      const ok = await removeTemplate(tpl.id);
+      if (ok) {
+        showToast(`Deleted "${tpl.title}"`);
+      }
     } catch {
       showToast('Could not delete template', 'error');
     }

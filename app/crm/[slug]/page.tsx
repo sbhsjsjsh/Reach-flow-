@@ -194,7 +194,7 @@ export default async function SeoSlugPage({
               href="/"
               className="min-h-[48px] px-6 py-3 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <span>Create Your Free ReachFlow Account</span>
+              <span>Open ReachFlow CRM</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link

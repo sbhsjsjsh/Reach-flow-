@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { FIELD_LIMITS, FOLLOWUP_CHANNELS, FollowUpChannel, Lead } from '@/lib/types';
-import { createFollowUp } from '@/lib/crm-service';
 import { toLocalDateTimeInputValue } from '@/lib/contact-actions';
 import { useCrm } from './CrmProvider';
 
@@ -31,7 +30,7 @@ export function FollowUpSheet() {
 }
 
 function FollowUpDialog({ presetLead }: { presetLead: Lead | null }) {
-  const { user, leads, closeFollowUpSheet, showToast } = useCrm();
+  const { leads, addFollowUp, closeFollowUpSheet, showToast } = useCrm();
 
   const initialLead = presetLead || leads[0] || null;
   const [selectedLeadId, setSelectedLeadId] = useState(initialLead?.id ?? '');
@@ -61,7 +60,6 @@ function FollowUpDialog({ presetLead }: { presetLead: Lead | null }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
     setErrorMsg('');
 
     const lead = leads.find((l) => l.id === selectedLeadId);
@@ -81,7 +79,7 @@ function FollowUpDialog({ presetLead }: { presetLead: Lead | null }) {
 
     setSubmitting(true);
     try {
-      await createFollowUp(user.uid, {
+      const createdId = await addFollowUp({
         leadId: lead.id,
         leadName: lead.name,
         leadPhone: lead.phone,
@@ -90,6 +88,7 @@ function FollowUpDialog({ presetLead }: { presetLead: Lead | null }) {
         dueAt: parsedDate.toISOString(),
         notes: notes.trim(),
       });
+      if (!createdId) return;
       showToast(`Follow-up scheduled for ${lead.name}`, 'success');
       closeFollowUpSheet();
     } catch (err) {

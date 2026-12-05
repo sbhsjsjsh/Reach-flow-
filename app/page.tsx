@@ -7,27 +7,37 @@ import {
   CalendarClock,
   Check,
   Clock,
+  ExternalLink,
+  FileSpreadsheet,
   Plus,
+  RefreshCw,
   Sparkles,
   UserPlus,
 } from 'lucide-react';
 import { useCrm } from '@/components/CrmProvider';
 import { QuickOutreachButtons } from '@/components/QuickOutreachButtons';
+import { GoogleSignInButton } from '@/components/GoogleSheetsModal';
 import {
   formatCurrency,
   formatDueLabel,
   formatRelativeTime,
   getDueBucket,
 } from '@/lib/contact-actions';
-import { completeFollowUp, rescheduleFollowUp } from '@/lib/crm-service';
 import { FollowUp } from '@/lib/types';
 
 export default function TodayPage() {
   const {
-    user,
     leads,
     followUps,
     dataLoading,
+    googleConnected,
+    sheetInfo,
+    sheetSyncing,
+    connectGoogle,
+    openSheetModal,
+    refreshFromSheet,
+    markFollowUpComplete,
+    snoozeFollowUp,
     openAddLead,
     openScheduleFollowUp,
     loadStarterData,
@@ -36,6 +46,7 @@ export default function TodayPage() {
   } = useCrm();
 
   const [busyFollowUpId, setBusyFollowUpId] = useState<string | null>(null);
+  const [connectingGoogle, setConnectingGoogle] = useState(false);
 
   const leadsById = useMemo(() => {
     const map = new Map<string, (typeof leads)[number]>();
@@ -80,11 +91,13 @@ export default function TodayPage() {
   }, [leads]);
 
   const handleMarkDone = async (fup: FollowUp) => {
-    if (!user || busyFollowUpId) return;
+    if (busyFollowUpId) return;
     setBusyFollowUpId(fup.id);
     try {
-      await completeFollowUp(user.uid, fup);
-      showToast(`Completed follow-up for ${fup.leadName}`, 'success');
+      const done = await markFollowUpComplete(fup);
+      if (done) {
+        showToast(`Completed follow-up for ${fup.leadName}`, 'success');
+      }
     } catch {
       showToast('Could not complete follow-up', 'error');
     } finally {
@@ -99,8 +112,10 @@ export default function TodayPage() {
       const next = new Date();
       next.setDate(next.getDate() + 1);
       next.setHours(10, 0, 0, 0);
-      await rescheduleFollowUp(fup.id, fup.leadId, next.toISOString());
-      showToast(`Moved "${fup.title}" to tomorrow 10:00 AM`);
+      const updated = await snoozeFollowUp(fup.id, fup.leadId, next.toISOString());
+      if (updated) {
+        showToast(`Moved "${fup.title}" to tomorrow 10:00 AM`);
+      }
     } catch {
       showToast('Could not reschedule follow-up', 'error');
     } finally {
@@ -153,6 +168,76 @@ export default function TodayPage() {
           </button>
         </div>
       </div>
+
+      {/* Google Sheets Live Storage Strip */}
+      <section
+        aria-label="Google Sheets connection"
+        className="bg-white border border-slate-200 rounded-2xl p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <FileSpreadsheet className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-900 truncate">
+              {googleConnected && sheetInfo
+                ? `Synced with "${sheetInfo.name}"`
+                : 'Store all leads directly in Google Sheets'}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {googleConnected && sheetInfo
+                ? 'Every lead, follow-up, template, and timeline note syncs to your spreadsheet tabs.'
+                : 'Connect Google Sheets to auto-create or pick a spreadsheet for live CRM storage.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!googleConnected ? (
+            <GoogleSignInButton
+              loading={connectingGoogle}
+              onClick={async () => {
+                setConnectingGoogle(true);
+                try {
+                  const ok = await connectGoogle();
+                  if (ok && !sheetInfo) openSheetModal();
+                } finally {
+                  setConnectingGoogle(false);
+                }
+              }}
+            />
+          ) : !sheetInfo ? (
+            <button
+              type="button"
+              onClick={openSheetModal}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Choose / Create Sheet
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={sheetSyncing}
+                onClick={refreshFromSheet}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${sheetSyncing ? 'animate-spin' : ''}`} />
+                <span>Refresh Sheet</span>
+              </button>
+              <a
+                href={sheetInfo.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-medium hover:bg-emerald-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <span>Open Sheet</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </>
+          )}
+        </div>
+      </section>
 
       {/* Empty Workspace Onboarding */}
       {leads.length === 0 ? (

@@ -130,7 +130,7 @@ export default function CrmDirectoryPage() {
           <span>© {new Date().getFullYear()} {SITE_NAME}</span>
           <div className="flex items-center gap-5">
             <Link href="/" className="hover:text-slate-900">
-              Sign In / Create Account
+              Open ReachFlow CRM
             </Link>
             <Link href="/sitemap.xml" className="hover:text-slate-900">
               Sitemap

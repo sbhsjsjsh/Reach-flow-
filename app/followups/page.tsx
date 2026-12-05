@@ -6,13 +6,21 @@ import { CalendarPlus, Check, CheckCircle2, Clock, Trash2 } from 'lucide-react';
 import { useCrm } from '@/components/CrmProvider';
 import { QuickOutreachButtons } from '@/components/QuickOutreachButtons';
 import { formatDueLabel, getDueBucket } from '@/lib/contact-actions';
-import { completeFollowUp, deleteFollowUp, rescheduleFollowUp } from '@/lib/crm-service';
 import { FollowUp } from '@/lib/types';
 
 type FilterTab = 'open' | 'overdue' | 'today' | 'upcoming' | 'completed';
 
 export default function FollowUpsPage() {
-  const { user, leads, followUps, dataLoading, openScheduleFollowUp, showToast } = useCrm();
+  const {
+    leads,
+    followUps,
+    dataLoading,
+    markFollowUpComplete,
+    snoozeFollowUp,
+    removeFollowUp,
+    openScheduleFollowUp,
+    showToast,
+  } = useCrm();
   const [activeTab, setActiveTab] = useState<FilterTab>('open');
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -55,11 +63,13 @@ export default function FollowUpsPage() {
   }, [followUps, activeTab]);
 
   const handleComplete = async (fup: FollowUp) => {
-    if (!user || busyId) return;
+    if (busyId) return;
     setBusyId(fup.id);
     try {
-      await completeFollowUp(user.uid, fup);
-      showToast(`Completed "${fup.title}"`, 'success');
+      const ok = await markFollowUpComplete(fup);
+      if (ok) {
+        showToast(`Completed "${fup.title}"`, 'success');
+      }
     } catch {
       showToast('Could not complete follow-up', 'error');
     } finally {
@@ -74,10 +84,12 @@ export default function FollowUpsPage() {
       const next = new Date();
       next.setDate(next.getDate() + daysToAdd);
       next.setHours(10, 0, 0, 0);
-      await rescheduleFollowUp(fup.id, fup.leadId, next.toISOString());
-      showToast(
-        daysToAdd === 1 ? 'Rescheduled to tomorrow 10:00 AM' : `Rescheduled +${daysToAdd} days`
-      );
+      const ok = await snoozeFollowUp(fup.id, fup.leadId, next.toISOString());
+      if (ok) {
+        showToast(
+          daysToAdd === 1 ? 'Rescheduled to tomorrow 10:00 AM' : `Rescheduled +${daysToAdd} days`
+        );
+      }
     } catch {
       showToast('Could not reschedule follow-up', 'error');
     } finally {
@@ -89,8 +101,10 @@ export default function FollowUpsPage() {
     if (busyId) return;
     setBusyId(fup.id);
     try {
-      await deleteFollowUp(fup.id);
-      showToast('Follow-up deleted');
+      const ok = await removeFollowUp(fup.id);
+      if (ok) {
+        showToast('Follow-up deleted');
+      }
     } catch {
       showToast('Could not delete follow-up', 'error');
     } finally {
